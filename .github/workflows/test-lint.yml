@@ -15,6 +15,7 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      - run: bunx prisma generate
       - run: bunx eslint "{src,apps,libs,test}/**/*.ts"
 
   build:

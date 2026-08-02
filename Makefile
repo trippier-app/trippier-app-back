@@ -102,11 +102,11 @@ push: build
 
 lint:
 	$(step) "Linting the API (eslint)…"
-	@$(DRUN_BUN) sh -c 'bun install --frozen-lockfile && bunx eslint "{src,apps,libs,test}/**/*.ts"'
+	@$(DRUN_BUN) sh -c 'bun install --frozen-lockfile && bunx prisma generate && bunx eslint "{src,apps,libs,test}/**/*.ts"'
 
 fix-lint:
 	$(step) "Linting the API and fixing what can be fixed…"
-	@$(DRUN_BUN) sh -c "bun install --frozen-lockfile && bun run lint"
+	@$(DRUN_BUN) sh -c "bun install --frozen-lockfile && bunx prisma generate && bun run lint"
 
 types:
 	$(step) "Type-checking the API (tsc)…"
