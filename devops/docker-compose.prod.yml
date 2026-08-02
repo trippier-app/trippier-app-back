@@ -1,0 +1,70 @@
+# trippier-app-back production stack (VPS): NO Traefik of its own. It attaches to
+# the shared edge Traefik run by the public-API stack on the same VPS (which owns
+# ports 80/443 + Let's Encrypt) via that stack's network. Traefik discovers the
+# `back` container, routes BACK_DOMAIN to it and terminates TLS with its resolver "le".
+#
+# Requires, in .env: OWNER, POSTGRES_*, JWT_SECRET, FRONTEND_URL, BACK_DOMAIN
+# (api.app.trippier.dev) and — if the edge network isn't the default — EDGE_NETWORK.
+# The public-API stack must be up first (it owns the network and the Traefik).
+# IMAGE_TAG is set by the pipeline.
+#
+# back -> https://$BACK_DOMAIN   (served through the shared edge Traefik)
+
+name: trippier-app-back
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+
+  db:
+    image: postgres:15-alpine
+    <<: *defaults
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    expose:
+      - "5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  back:
+    image: ghcr.io/${OWNER:-trippier-app}/app-back:${IMAGE_TAG:-latest}
+    <<: *defaults
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - default
+      - edge
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK:-trippier-public-api_default}"
+      - "traefik.http.routers.app-back.rule=Host(`${BACK_DOMAIN:-api.app.trippier.dev}`)"
+      - "traefik.http.routers.app-back.entrypoints=websecure"
+      - "traefik.http.routers.app-back.tls.certresolver=le"
+      - "traefik.http.services.app-back.loadbalancer.server.port=3000"
+
+# The shared edge network (public-API stack's), joined as external.
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-trippier-public-api_default}
+
+volumes:
+  postgres_data:

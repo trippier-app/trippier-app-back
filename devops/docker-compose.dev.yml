@@ -1,0 +1,24 @@
+# Hot-reload layer, added by BOTH `make up` and `make dev`.
+# Runs `nest start --watch` from a bare bun image with the source bind-mounted;
+# node_modules lives in a named volume so host and container never fight over it.
+# The base file's `depends_on: db (service_healthy)` gates startup, so the schema
+# push and the seed below always find a live database.
+# No Traefik here (that lives in docker-compose.traefik.yml, added by `make dev`).
+
+services:
+
+  back:
+    build:
+      dockerfile: Dockerfile.dev
+    command: >-
+      sh -c "bun install --frozen-lockfile
+      && bunx prisma generate
+      && bunx prisma db push
+      && bunx prisma db seed
+      && bun run start:dev"
+    volumes:
+      - .:/app:z
+      - back-modules:/app/node_modules
+
+volumes:
+  back-modules:
