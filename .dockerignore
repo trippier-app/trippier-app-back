@@ -1,0 +1,19 @@
+node_modules
+dist
+coverage
+npm-debug.log
+
+# Not needed in the build context
+.git
+.gitignore
+.github
+.env
+.env.*
+*.md
+Dockerfile*
+.dockerignore
+devops
+Makefile
+postman
+test
+*.tsbuildinfo

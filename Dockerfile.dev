@@ -1,0 +1,6 @@
+FROM oven/bun:1-alpine
+WORKDIR /app
+
+RUN apk add --no-cache openssl libc6-compat curl
+
+EXPOSE 3000

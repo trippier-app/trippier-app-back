@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+*.tsbuildinfo
+
+/generated/prisma
+/prisma/migrations
