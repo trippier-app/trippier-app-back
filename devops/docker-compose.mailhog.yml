@@ -1,0 +1,20 @@
+# MailHog, added by `make up` and `make dev` ONLY when nothing already serves
+# the SMTP port — the same "first stack up owns it" rule as the shared Traefik.
+# The API-landing-page stack publishes the same thing, so whichever comes up
+# first owns the container and the other simply finds the port already served.
+#
+# The API reaches it through the host port rather than a shared network, which
+# is what makes either owner work without the two stacks knowing about each
+# other: see SMTP_HOST in .env.example.
+#
+#   http://localhost:8025   -> the web inbox
+
+services:
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: trippier-mailhog
+    restart: unless-stopped
+    ports:
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"
+      - "${MAILHOG_UI_PORT:-8025}:8025"

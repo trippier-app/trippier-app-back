@@ -19,4 +19,10 @@ describe('AppController', () => {
       expect(appController.getHello()).toBe('Hello World!');
     });
   });
+
+  describe('download-apk', () => {
+    it('should hand the redirect over to the @Redirect decorator', () => {
+      expect(appController.downloadApk()).toBeUndefined();
+    });
+  });
 });

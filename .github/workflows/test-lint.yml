@@ -18,6 +18,18 @@ jobs:
       - run: bunx prisma generate
       - run: bunx eslint "{src,apps,libs,test}/**/*.ts"
 
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bunx prisma generate
+      - run: bun run test:cov
+
   build:
     name: Build
     runs-on: ubuntu-latest

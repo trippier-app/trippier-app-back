@@ -18,6 +18,7 @@ async function main() {
       name: 'Super Admin',
       password: adminPassword,
       role: Role.ADMIN,
+      verified: true,
     },
   });
 

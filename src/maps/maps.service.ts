@@ -10,6 +10,7 @@ import { UpdateMapDto } from './dto/update-map.dto';
 import { AddPoiDto } from './dto/add-poi.dto';
 import { UpdatePoiDto } from './dto/update-poi.dto';
 import { Map as PrismaMap, PointOfInterest, Prisma } from '@prisma/client';
+import { canViewMap, visibleMapsWhere } from '../common/visibility';
 
 interface PrismaError {
   code?: string;
@@ -44,10 +45,14 @@ export class MapsService {
   constructor(private prisma: PrismaService) {}
 
   async create(userId: number, createMapDto: CreateMapDto): Promise<PrismaMap> {
+    const { allowedUserIds, ...mapData } = createMapDto;
     return await this.prisma.map.create({
       data: {
-        ...createMapDto,
+        ...mapData,
         userId,
+        allowedUsers: allowedUserIds?.length
+          ? { create: allowedUserIds.map(id => ({ userId: id })) }
+          : undefined,
       },
     });
   }
@@ -55,8 +60,9 @@ export class MapsService {
   async findAll(userId: number): Promise<
     (Pick<
       PrismaMap,
-      'id' | 'title' | 'icon' | 'description' | 'isPublic' | 'isVisible' | 'createdAt' | 'updatedAt'
+      'id' | 'title' | 'icon' | 'description' | 'visibility' | 'createdAt' | 'updatedAt'
     > & {
+      allowedUserIds: number[];
       pois: {
         place_id: string;
         name: string;
@@ -79,10 +85,10 @@ export class MapsService {
         title: true,
         icon: true,
         description: true,
-        isPublic: true,
-        isVisible: true,
+        visibility: true,
         createdAt: true,
         updatedAt: true,
+        allowedUsers: { select: { userId: true } },
         pois: {
           select: {
             poi: {
@@ -99,8 +105,9 @@ export class MapsService {
         },
       },
     });
-    return maps.map(map => ({
+    return maps.map(({ allowedUsers, ...map }) => ({
       ...map,
+      allowedUserIds: allowedUsers.map(allowed => allowed.userId),
       pois: map.pois.map(p => ({
         place_id: p.poi.id,
         name: p.poi.name,
@@ -112,19 +119,18 @@ export class MapsService {
     }));
   }
 
-  async findUserPublicMaps(
+  async findUserVisibleMaps(
     userId: number,
+    viewerId: number | null,
   ): Promise<
     Pick<
       PrismaMap,
-      'id' | 'title' | 'icon' | 'description' | 'isPublic' | 'isVisible' | 'createdAt' | 'updatedAt'
+      'id' | 'title' | 'icon' | 'description' | 'visibility' | 'createdAt' | 'updatedAt'
     >[]
   > {
     return await this.prisma.map.findMany({
       where: {
-        userId,
-        isPublic: true,
-        isVisible: true,
+        AND: [{ userId }, visibleMapsWhere(viewerId)],
       },
       orderBy: {
         title: 'asc',
@@ -134,15 +140,18 @@ export class MapsService {
         title: true,
         icon: true,
         description: true,
-        isPublic: true,
-        isVisible: true,
+        visibility: true,
         createdAt: true,
         updatedAt: true,
       },
     });
   }
 
-  async findUserPublicMap(userId: number, mapId: number): Promise<MapWithPois> {
+  async findUserVisibleMap(
+    userId: number,
+    mapId: number,
+    viewerId: number | null,
+  ): Promise<MapWithPois> {
     const map = await this.prisma.map.findUnique({
       where: { id: mapId },
       include: {
@@ -175,7 +184,7 @@ export class MapsService {
     if (map.userId !== userId) {
       throw new NotFoundException(`Map with ID ${mapId} does not belong to user ${userId}`);
     }
-    if (!map.isPublic || !map.isVisible) {
+    if (!(await canViewMap(this.prisma, map, viewerId))) {
       throw new ForbiddenException('You do not have permission to view this map');
     }
     const rawMap = map as unknown as { pois: RawMapPoi[] };
@@ -191,10 +200,11 @@ export class MapsService {
     };
   }
 
-  async findUserPublicMapPoiDetails(
+  async findUserVisibleMapPoiDetails(
     userId: number,
     mapId: number,
     poiId: string,
+    viewerId: number | null,
   ): Promise<PointOfInterestString> {
     const map = await this.prisma.map.findUnique({ where: { id: mapId } });
     if (!map) {
@@ -203,7 +213,7 @@ export class MapsService {
     if (map.userId !== userId) {
       throw new NotFoundException(`Map with ID ${mapId} does not belong to user ${userId}`);
     }
-    if (!map.isPublic || !map.isVisible) {
+    if (!(await canViewMap(this.prisma, map, viewerId))) {
       throw new ForbiddenException('You do not have permission to view this map');
     }
     const mapPoi = await this.prisma.mapPoi.findUnique({
@@ -260,7 +270,7 @@ export class MapsService {
     if (!map) {
       throw new NotFoundException(`Map with ID ${id} not found`);
     }
-    if (!map.isPublic && map.userId !== userId) {
+    if (!(await canViewMap(this.prisma, map, userId))) {
       throw new ForbiddenException('You do not have permission to view this map');
     }
     const rawMap = map as unknown as { pois: RawMapPoi[] };
@@ -285,7 +295,7 @@ export class MapsService {
     if (!map) {
       throw new NotFoundException(`Map with ID ${mapId} not found`);
     }
-    if (!map.isPublic && map.userId !== userId) {
+    if (!(await canViewMap(this.prisma, map, userId))) {
       throw new ForbiddenException('You do not have permission to view this map');
     }
     const mapPoi = await this.prisma.mapPoi.findUnique({
@@ -320,9 +330,15 @@ export class MapsService {
     if (map.userId !== userId) {
       throw new ForbiddenException('You do not have permission to update this map');
     }
+    const { allowedUserIds, ...mapData } = updateMapDto;
     return await this.prisma.map.update({
       where: { id },
-      data: updateMapDto,
+      data: {
+        ...mapData,
+        allowedUsers: allowedUserIds
+          ? { deleteMany: {}, create: allowedUserIds.map(userId => ({ userId })) }
+          : undefined,
+      },
     });
   }
 

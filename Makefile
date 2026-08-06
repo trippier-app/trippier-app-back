@@ -1,14 +1,21 @@
 ENGINE   ?= docker
 COMPOSE  := $(ENGINE) compose
 
-COMPOSE_HOT := $(COMPOSE) --project-directory $(CURDIR) -f devops/docker-compose.yml -f devops/docker-compose.dev.yml
-COMPOSE_ALL := $(COMPOSE_HOT) -f devops/docker-compose.traefik.yml -f devops/docker-compose.edge.yml
-COMPOSE_DEV  = $(COMPOSE_HOT) -f devops/docker-compose.traefik.yml $(EDGE_FILE)
+COMPOSE_BASE := $(COMPOSE) --project-directory $(CURDIR) -f devops/docker-compose.yml -f devops/docker-compose.dev.yml
+COMPOSE_HOT   = $(COMPOSE_BASE) $(MAILHOG_FILE)
+COMPOSE_ALL  := $(COMPOSE_BASE) -f devops/docker-compose.mailhog.yml -f devops/docker-compose.traefik.yml -f devops/docker-compose.edge.yml
+COMPOSE_DEV   = $(COMPOSE_HOT) -f devops/docker-compose.traefik.yml $(EDGE_FILE)
 
 PROJECT    := trippier-app-back
 EDGE_NET   := trippier-edge
 TRAEFIK_CT := trippier-traefik
 EDGE_FILE   = $(if $(shell $(ENGINE) ps -q -f 'name=^$(TRAEFIK_CT)$$' -f status=running 2>/dev/null),,-f devops/docker-compose.edge.yml)
+
+# Registration mails need a MailHog. The API-landing-page stack publishes one
+# too, so this brings its own up only when the SMTP port is still unserved —
+# the port, not a container name, because either stack may be the owner.
+MAILHOG_SMTP_PORT ?= 1025
+MAILHOG_FILE       = $(if $(shell ss -ltnH "sport = :$(MAILHOG_SMTP_PORT)" 2>/dev/null | head -1),,-f devops/docker-compose.mailhog.yml)
 
 REGISTRY ?= ghcr.io
 OWNER    ?= trippier-app
@@ -87,7 +94,7 @@ local:
 	@bun run start:dev
 
 up: check-ports
-	$(step) "Starting the API + db (hot reload, detached, no Traefik)…"
+	$(step) "Starting the API + db$(if $(MAILHOG_FILE), + MailHog,) (hot reload, detached, no Traefik)…"
 	@$(COMPOSE_HOT) up -d --build
 
 down:
@@ -95,7 +102,7 @@ down:
 	@$(COMPOSE_ALL) down
 
 dev: check-ports
-	$(step) "Starting dev stack (hot reload + Traefik on api.app.trippier.localhost:8100)…"
+	$(step) "Starting dev stack$(if $(MAILHOG_FILE), + MailHog,) (hot reload + Traefik on api.app.trippier.localhost:8100)…"
 	@$(ENGINE) network inspect $(EDGE_NET) >/dev/null 2>&1 || $(ENGINE) network create $(EDGE_NET) >/dev/null
 	@[ -n "$$($(ENGINE) ps -q -f 'name=^$(TRAEFIK_CT)$$' -f status=running)" ] || $(ENGINE) rm -f $(TRAEFIK_CT) >/dev/null 2>&1 || true
 	@$(COMPOSE_DEV) up --build
@@ -169,6 +176,7 @@ help:
 	@printf "  $(CYAN)check$(RST)\t\t lint + types\n"
 	@printf "  $(CYAN)clean$(RST)\t\t Tear down the stack with volumes\n"
 	@printf "\n$(DIM)Container listens on :3000; the host port is BACK_PORT (default 3011).$(RST)\n"
+	@printf "$(DIM)up/dev also start MailHog (inbox on :8025) unless a stack already serves :1025.$(RST)\n"
 	@printf "$(DIM)Host ports are listed in PORTS.md at the trippier-org root.$(RST)\n"
 	@printf "$(DIM)Swap the engine with ENGINE=podman. Override the image with OWNER= TAG=.$(RST)\n"
 

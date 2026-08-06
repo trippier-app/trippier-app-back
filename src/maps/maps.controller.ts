@@ -20,7 +20,8 @@ import { UpdatePoiDto } from './dto/update-poi.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Map } from '@prisma/client';
-import { RequestWithUser } from '../common/request-with-user.interface';
+import { RequestWithOptionalUser, RequestWithUser } from '../common/request-with-user.interface';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @ApiTags('maps')
 @Controller('maps')
@@ -51,28 +52,41 @@ export class MapsController {
   }
 
   @Get('other/:userid')
-  @ApiOperation({ summary: 'Get all public maps for a specific user (Public)' })
-  async findUserPublicMaps(@Param('userid', ParseIntPipe) userId: number) {
-    return await this.mapsService.findUserPublicMaps(userId);
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: "Get another user's maps that the caller may see" })
+  async findUserVisibleMaps(
+    @Request() req: RequestWithOptionalUser,
+    @Param('userid', ParseIntPipe) userId: number,
+  ) {
+    return await this.mapsService.findUserVisibleMaps(userId, req.user?.id ?? null);
   }
 
   @Get('other/:userid/:mapid')
-  @ApiOperation({ summary: 'Get a specific public map details for a user (Public)' })
-  async findUserPublicMap(
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: "Get one of another user's maps, if the caller may see it" })
+  async findUserVisibleMap(
+    @Request() req: RequestWithOptionalUser,
     @Param('userid', ParseIntPipe) userId: number,
     @Param('mapid', ParseIntPipe) mapId: number,
   ) {
-    return await this.mapsService.findUserPublicMap(userId, mapId);
+    return await this.mapsService.findUserVisibleMap(userId, mapId, req.user?.id ?? null);
   }
 
   @Get('other/:userid/:mapid/pois/:poiId')
-  @ApiOperation({ summary: 'Get details of a specific POI in a public map of a user (Public)' })
-  async findUserPublicMapPoiDetails(
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: "Get one POI of another user's map, if the caller may see it" })
+  async findUserVisibleMapPoiDetails(
+    @Request() req: RequestWithOptionalUser,
     @Param('userid', ParseIntPipe) userId: number,
     @Param('mapid', ParseIntPipe) mapId: number,
     @Param('poiId') poiId: string,
   ) {
-    return await this.mapsService.findUserPublicMapPoiDetails(userId, mapId, poiId);
+    return await this.mapsService.findUserVisibleMapPoiDetails(
+      userId,
+      mapId,
+      poiId,
+      req.user?.id ?? null,
+    );
   }
 
   @Post()
@@ -90,8 +104,9 @@ export class MapsController {
   async findAll(@Request() req: RequestWithUser): Promise<
     (Pick<
       Map,
-      'id' | 'title' | 'icon' | 'description' | 'isPublic' | 'isVisible' | 'createdAt' | 'updatedAt'
+      'id' | 'title' | 'icon' | 'description' | 'visibility' | 'createdAt' | 'updatedAt'
     > & {
+      allowedUserIds: number[];
       pois: {
         place_id: string;
         name: string;
