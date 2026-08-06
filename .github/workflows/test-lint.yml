@@ -26,12 +26,18 @@ jobs:
       - run: bunx prisma generate
       - run: bun run types:check
 
+  # Jest is the one thing here that will not run under Bun: its module registry
+  # writes to properties Bun keeps readonly, and every suite fails to load. So
+  # this job stays on the runner, where Node picks jest's shebang up, instead of
+  # the bun container the others use.
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
-    container: oven/bun:1
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate
       - run: bun run test:cov
