@@ -13,6 +13,7 @@ services:
     command: >-
       sh -c "bun install --frozen-lockfile
       && bunx prisma generate
+      && bunx prisma db execute --file prisma/backfill.sql
       && bunx prisma db push
       && bunx prisma db seed
       && bun run start:dev"

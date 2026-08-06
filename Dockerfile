@@ -32,4 +32,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
     CMD curl -fsS http://localhost:3000/ || exit 1
 
-CMD ["sh", "-c", "bunx prisma db push && bun run start:prod"]
+CMD ["sh", "-c", "bunx prisma db execute --file prisma/backfill.sql && bunx prisma db push && bun run start:prod"]

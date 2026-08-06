@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsArray, IsInt } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MapVisibility } from '@prisma/client';
 
 export class CreateMapDto {
   @ApiProperty({ example: 'My Trip to Paris' })
@@ -16,13 +17,14 @@ export class CreateMapDto {
   @IsOptional()
   description?: string;
 
-  @ApiPropertyOptional({ example: false })
-  @IsBoolean()
+  @ApiPropertyOptional({ enum: MapVisibility, default: MapVisibility.PRIVATE })
+  @IsEnum(MapVisibility)
   @IsOptional()
-  isPublic?: boolean;
+  visibility?: MapVisibility;
 
-  @ApiPropertyOptional({ example: true })
-  @IsBoolean()
+  @ApiPropertyOptional({ example: [2, 7], description: 'Only read when visibility is SELECTED' })
+  @IsArray()
+  @IsInt({ each: true })
   @IsOptional()
-  isVisible?: boolean;
+  allowedUserIds?: number[];
 }

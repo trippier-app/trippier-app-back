@@ -14,4 +14,12 @@ describe('PrismaService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it('should open the database connection on module init', async () => {
+    const connect = jest.spyOn(service, '$connect').mockResolvedValue(undefined);
+
+    await service.onModuleInit();
+
+    expect(connect).toHaveBeenCalled();
+  });
 });

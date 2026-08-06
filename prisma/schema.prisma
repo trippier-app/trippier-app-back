@@ -7,13 +7,26 @@ datasource db {
 }
 
 model User {
-  id       Int      @id @default(autoincrement())
-  email    String   @unique
+  id       Int     @id @default(autoincrement())
+  email    String  @unique
   password String
   name     String?
-  role     Role     @default(USER)
-  maps     Map[]
-  comments Comment[]
+  role     Role    @default(USER)
+
+  verified                  Boolean   @default(true)
+  verificationCode          String?
+  verificationCodeExpiresAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  maps      Map[]
+  comments  Comment[]
+  countries CountryStatus[]
+
+  following Follow[] @relation("Following")
+  followers Follow[] @relation("Followers")
+
+  allowedMaps MapAllowedUser[]
 }
 
 enum Role {
@@ -21,70 +34,121 @@ enum Role {
   ADMIN
 }
 
+/// A one-way follow; the reciprocal pair is what counts as friendship.
+model Follow {
+  followerId Int
+  follower   User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+
+  followingId Int
+  following   User @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+}
+
+enum MapVisibility {
+  PUBLIC
+  FRIENDS
+  SELECTED
+  PRIVATE
+}
+
 model Map {
   id          Int      @id @default(autoincrement())
   title       String
   icon        String?
   description String?
-  isPublic    Boolean  @default(false)
-  isVisible   Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id])
+  visibility   MapVisibility    @default(PRIVATE)
+  allowedUsers MapAllowedUser[]
 
-  pois        MapPoi[]
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  pois MapPoi[]
+}
+
+/// Grants one user sight of one SELECTED map.
+model MapAllowedUser {
+  mapId Int
+  map   Map @relation(fields: [mapId], references: [id], onDelete: Cascade)
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([mapId, userId])
+  @@index([userId])
+}
+
+enum CountryVisit {
+  WANT
+  DONE
+}
+
+/// One country a user flagged, keyed by ISO 3166-1 alpha-2, in one state only.
+model CountryStatus {
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  countryCode String
+  status      CountryVisit
+  updatedAt   DateTime     @updatedAt
+
+  @@id([userId, countryCode])
 }
 
 model PointOfInterest {
-  id                String   @id
-  name              String
-  lat               Float
-  lng               Float
-  address           String?
-  category          String?
-  rating            Float?
-  userRatingsTotal  Int?
-  thumbnail         String?
+  id               String  @id
+  name             String
+  lat              Float
+  lng              Float
+  address          String?
+  category         String?
+  rating           Float?
+  userRatingsTotal Int?
+  thumbnail        String?
 
-  description       String?
-  wikipediaUrl      String?
-  wikivoyageUrl     String?
-  website           String?
-  phoneNumber       String?
+  description   String?
+  wikipediaUrl  String?
+  wikivoyageUrl String?
+  website       String?
+  phoneNumber   String?
 
-  maps              MapPoi[]
-  comments          Comment[]
+  maps     MapPoi[]
+  comments Comment[]
 }
 
 model MapPoi {
-  mapId     Int
-  map       Map             @relation(fields: [mapId], references: [id], onDelete: Cascade)
-  poiId     String
-  poi       PointOfInterest @relation(fields: [poiId], references: [id])
-  addedAt   DateTime        @default(now())
+  mapId               Int
+  map                 Map             @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  poiId               String
+  poi                 PointOfInterest @relation(fields: [poiId], references: [id])
+  addedAt             DateTime        @default(now())
   personalDescription String?
 
   @@id([mapId, poiId])
 }
 
 model Comment {
-  id        Int      @id @default(autoincrement())
-  text      String
-  isPublic  Boolean  @default(false)
-  hidden    Boolean  @default(false)
-  
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id])
-  
-  poiId     String
-  poi       PointOfInterest @relation(fields: [poiId], references: [id])
-  
-  parentId  Int?
-  parent    Comment? @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Comment[] @relation("Thread")
-  
+  id       Int     @id @default(autoincrement())
+  text     String
+  isPublic Boolean @default(false)
+  hidden   Boolean @default(false)
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  poiId String
+  poi   PointOfInterest @relation(fields: [poiId], references: [id])
+
+  parentId Int?
+  parent   Comment?  @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("Thread")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

@@ -6,6 +6,9 @@ import { UsersModule } from './users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { MapsModule } from './maps/maps.module';
+import { FollowsModule } from './follows/follows.module';
+import { CountriesModule } from './countries/countries.module';
+import { DiscoveryModule } from './discovery/discovery.module';
 import { CommentsModule } from './comments/comments.module';
 
 @Module({
@@ -19,6 +22,9 @@ import { CommentsModule } from './comments/comments.module';
     AuthModule,
     MapsModule,
     CommentsModule,
+    FollowsModule,
+    CountriesModule,
+    DiscoveryModule,
   ],
   controllers: [AppController],
   providers: [AppService],
