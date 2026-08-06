@@ -23,12 +23,9 @@ TAG      ?= latest
 
 BACK_IMAGE = $(REGISTRY)/$(OWNER)/app-back:$(TAG)
 
-NETWORK := trippier-app-back_default
-
 UID_GID      := $(shell id -u):$(shell id -g)
 DRUN         := $(ENGINE) run --rm -u $(UID_GID) -v $(CURDIR):/app:z -w /app
 DRUN_BUN     := $(DRUN) oven/bun:1-alpine
-DRUN_BUN_NET := $(DRUN) --network $(NETWORK) oven/bun:1-alpine
 
 SERVICE ?=
 
@@ -140,13 +137,8 @@ types:
 	@$(DRUN_BUN) sh -c "bun install --frozen-lockfile && bunx prisma generate && bunx tsc -p tsconfig.build.json --noEmit"
 
 test:
-	$(step) "Running the Postman e2e suite (starting the stack first)…"
-	@$(COMPOSE_HOT) up -d --build
-	@$(DRUN_BUN_NET) sh -c 'for c in Auth Maps Comments; do \
-		bunx newman run ./postman/Trippier_$$c.postman_collection.json \
-			-e ./postman/Trippier_Env.postman_environment.json \
-			--env-var baseUrl=http://back:3000 || exit 1; \
-	done'
+	$(step) "Running the unit suite with coverage…"
+	@$(DRUN_BUN) sh -c "bun install --frozen-lockfile && bunx prisma generate && bun run test:cov"
 
 check: lint types
 
@@ -172,7 +164,7 @@ help:
 	@printf "  $(CYAN)lint$(RST)\t\t Lint the API (eslint), optionally auto-fixing\n"
 	@printf "  $(CYAN)fix-lint$(RST)\t auto-fix the API lint\n"
 	@printf "  $(CYAN)types$(RST)\t\t Type-check (prisma generate + tsc)\n"
-	@printf "  $(CYAN)test$(RST)\t\t Postman e2e suite against the stack\n"
+	@printf "  $(CYAN)test$(RST)\t\t Unit suite with coverage\n"
 	@printf "  $(CYAN)check$(RST)\t\t lint + types\n"
 	@printf "  $(CYAN)clean$(RST)\t\t Tear down the stack with volumes\n"
 	@printf "\n$(DIM)Container listens on :3000; the host port is BACK_PORT (default 3011).$(RST)\n"

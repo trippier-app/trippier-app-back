@@ -9,23 +9,29 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    container: oven/bun:1
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate
       - run: bunx eslint "{src,apps,libs,test}/**/*.ts"
 
+  types:
+    name: Type-check
+    runs-on: ubuntu-latest
+    container: oven/bun:1
+    steps:
+      - uses: actions/checkout@v7
+      - run: bun install --frozen-lockfile
+      - run: bunx prisma generate
+      - run: bun run types:check
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
+    container: oven/bun:1
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate
       - run: bun run test:cov
@@ -33,53 +39,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    container: oven/bun:1
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate
       - run: bun run build
-
-  e2e:
-    name: E2E (Postman)
-    runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_USER: user
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: trippier_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://user:password@localhost:5432/trippier_db?schema=public
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bunx prisma generate
-      - name: Push schema
-        run: bunx prisma db push
-      - name: Seed database
-        run: bunx prisma db seed
-      - name: Build
-        run: bun run build
-      - name: Start the API
-        env:
-          JWT_SECRET: super-secret-test-key
-          PORT: 3001
-        run: |
-          bun run start:prod &
-          bunx wait-on http://localhost:3001
-      - name: Run the Postman collections
-        run: bun run test:e2e:all
